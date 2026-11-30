@@ -2,6 +2,8 @@ from flask import Blueprint, current_app, request
 from mysql.connector import Error as MySQLError
 from auth import requer_login
 from model.post_model import listar_posts, buscar_posts, criar_post
+from controllers.schemas import NovaPublicacao, PaginaBusca, TermoRota
+from controllers.validacao import validar_entrada
 
 posts_bp = Blueprint("posts", __name__)
 
@@ -10,13 +12,16 @@ posts_bp = Blueprint("posts", __name__)
 @requer_login
 def publicar_post():
     dados = request.get_json(silent=True)
-    if not isinstance(dados, dict):
-        return {"erro": "Envie um JSON válido com o campo conteudo."}, 400
-    conteudo = dados.get("conteudo")
-    if not isinstance(conteudo, str) or not conteudo.strip() or len(conteudo.strip()) > 280:
-        return {"erro": "O conteúdo deve ter entre 1 e 280 caracteres."}, 400
+    entrada, erro_entrada = validar_entrada(
+        NovaPublicacao,
+        dados,
+        "Envie um JSON válido com o campo conteudo.",
+        {"conteudo": "O conteúdo deve ter entre 1 e 280 caracteres."},
+    )
+    if erro_entrada:
+        return erro_entrada
     try:
-        post_id = criar_post(request.usuario_id, conteudo.strip())
+        post_id = criar_post(request.usuario_id, entrada.conteudo)
     except MySQLError:
         current_app.logger.exception("Falha ao salvar publicação no MySQL")
         return {"erro": "Não foi possível salvar a publicação no MySQL. Confira a conexão e o log do Flask."}, 500
@@ -27,22 +32,34 @@ def publicar_post():
 
 @posts_bp.route("/api/posts/busca/<string:termo>")
 def busca_post(termo):
-    try:
-        pagina = int(request.args.get("pagina", "1"))
-    except ValueError:
-        return {"erro": "A página deve ser um número inteiro."}, 400
+    entrada_termo, erro_termo = validar_entrada(
+        TermoRota, {"termo": termo}, "O termo de busca é inválido."
+    )
+    if erro_termo:
+        return erro_termo
 
-    if pagina < 1:
-        return {"erro": "A pagina deve ser maior ou igual a 1."}, 400
+    entrada_pagina, erro_pagina = validar_entrada(
+        PaginaBusca,
+        {"pagina": request.args.get("pagina", "1")},
+        "A página deve ser um número inteiro.",
+        {
+            ("pagina", "int_parsing"): "A página deve ser um número inteiro.",
+            ("pagina", "greater_than_equal"): "A página deve ser maior ou igual a 1.",
+        },
+    )
+    if erro_pagina:
+        return erro_pagina
+
+    pagina = entrada_pagina.pagina
 
     limite = 10
     offset = (pagina - 1) * limite
-    resultados = buscar_posts(termo, limite + 1, offset)
+    resultados = buscar_posts(entrada_termo.termo, limite + 1, offset)
     tem_proxima = len(resultados) > limite
     posts = resultados[:limite]
 
     return {
-        "termo_pesquisado": termo,
+        "termo_pesquisado": entrada_termo.termo,
         "pagina": pagina,
         "limite": limite,
         "offset": offset,

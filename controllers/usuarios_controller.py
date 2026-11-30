@@ -1,6 +1,8 @@
 from flask import Blueprint, current_app, request
 from mysql.connector import Error as MySQLError, IntegrityError
 from model.usuario_model import listar_usuarios, buscar_perfil, buscar_usuarios, criar_usuario
+from controllers.schemas import CadastroUsuario, TermoRota, UsernameRota
+from controllers.validacao import validar_entrada
 
 usuarios_bp = Blueprint("usuarios", __name__)
 
@@ -8,22 +10,21 @@ usuarios_bp = Blueprint("usuarios", __name__)
 @usuarios_bp.route("/api/usuarios", methods=["POST"])
 def cadastrar_usuario():
     dados = request.get_json(silent=True)
-    if not isinstance(dados, dict):
-        return {"erro": "Envie um JSON válido."}, 400
-    nome = dados.get("nome")
-    username = dados.get("username")
-    senha = dados.get("senha")
-    bio = dados.get("bio")
-    if not isinstance(nome, str) or not nome.strip() or len(nome.strip()) > 100:
-        return {"erro": "Nome é obrigatório e deve ter até 100 caracteres."}, 400
-    if not isinstance(username, str) or not username.strip() or len(username.strip()) > 50:
-        return {"erro": "Username é obrigatório e deve ter até 50 caracteres."}, 400
-    if not isinstance(senha, str) or len(senha) < 8 or len(senha) > 256:
-        return {"erro": "A senha deve ter entre 8 e 256 caracteres."}, 400
-    if bio is not None and (not isinstance(bio, str) or len(bio) > 255):
-        return {"erro": "A bio deve ter até 255 caracteres."}, 400
+    entrada, erro_entrada = validar_entrada(
+        CadastroUsuario,
+        dados,
+        "Envie um JSON válido.",
+        {
+            "nome": "Nome é obrigatório e deve ter até 100 caracteres.",
+            "username": "Username é obrigatório e deve ter até 50 caracteres.",
+            "senha": "A senha deve ter entre 8 e 256 caracteres.",
+            "bio": "A bio deve ter até 255 caracteres.",
+        },
+    )
+    if erro_entrada:
+        return erro_entrada
     try:
-        usuario_id = criar_usuario(nome.strip(), username.strip(), bio, senha)
+        usuario_id = criar_usuario(entrada.nome, entrada.username, entrada.bio, entrada.senha)
     except IntegrityError:
         return {"erro": "Esse username já está em uso."}, 409
     except MySQLError as erro:
@@ -44,7 +45,13 @@ def obter_usuarios():
 
 @usuarios_bp.route("/api/usuarios/<string:username>")
 def obter_perfil(username):
-    perfil = buscar_perfil(username)
+    entrada, erro_entrada = validar_entrada(
+        UsernameRota, {"username": username}, "Username inválido."
+    )
+    if erro_entrada:
+        return erro_entrada
+
+    perfil = buscar_perfil(entrada.username)
 
     if perfil is None:
         return {"erro": "Usuário não encontrado."}, 404
@@ -53,5 +60,11 @@ def obter_perfil(username):
 
 @usuarios_bp.route("/api/usuarios/busca/<string:termo>")
 def pesquisar_usuarios(termo):
-    usuarios = buscar_usuarios(termo)
+    entrada, erro_entrada = validar_entrada(
+        TermoRota, {"termo": termo}, "O termo de busca é inválido."
+    )
+    if erro_entrada:
+        return erro_entrada
+
+    usuarios = buscar_usuarios(entrada.termo)
     return {"usuarios": usuarios}

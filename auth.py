@@ -2,6 +2,8 @@ from functools import wraps
 import hashlib
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from flask import current_app, request
+from controllers.schemas import TokenAutorizacao
+from controllers.validacao import validar_entrada
 
 
 def _serializer():
@@ -21,10 +23,16 @@ def requer_login(funcao):
     def decorada(*args, **kwargs):
         cabecalho = request.headers.get("Authorization", "")
         esquema, _, token = cabecalho.partition(" ")
-        if esquema.lower() != "bearer" or not token:
-            return {"erro": "Faça login para realizar esta ação."}, 401
+        entrada, erro_entrada = validar_entrada(
+            TokenAutorizacao,
+            {"esquema": esquema.lower(), "token": token},
+            "Faça login para realizar esta ação.",
+            status=401,
+        )
+        if erro_entrada:
+            return erro_entrada
         try:
-            dados = _serializer().loads(token, max_age=3600)
+            dados = _serializer().loads(entrada.token, max_age=3600)
         except SignatureExpired:
             return {"erro": "Sessão expirada. Faça login novamente."}, 401
         except BadSignature:

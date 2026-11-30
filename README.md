@@ -63,8 +63,12 @@ Abra http://127.0.0.1:5000. Para encerrar o servidor, pressione Ctrl+C.
 - app.py: cria a aplicação, registra os Blueprints e entrega o template.
 - database.py: abre a conexão usando as variáveis de ambiente.
 - model/: consultas SQL parametrizadas e fechamento de cursor/conexão.
-- controllers/: parâmetros HTTP, validação e respostas JSON.
+- controllers/: parâmetros HTTP, schemas Pydantic, validação e respostas JSON.
 - templates/: index.html apresenta usuários, perfis e buscas; cadastro.html e login.html apresentam as telas de conta e publicação. JavaScript consome a API com fetch.
+
+## Validação das entradas
+
+O servidor valida os dados recebidos usando Pydantic antes de chamar as funções do MySQL. Os schemas em `controllers/schemas.py` definem os campos aceitos, seus tipos e limites; `controllers/validacao.py` converte erros em respostas JSON simples. A validação cobre cadastro, login, publicação, paginação, parâmetros de rota e o cabeçalho Bearer. Os limites dos formulários são verificados novamente no servidor, mesmo que o navegador também ajude a pessoa a preencher os campos.
 
 ## Rotas
 
