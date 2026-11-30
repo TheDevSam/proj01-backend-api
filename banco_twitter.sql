@@ -19,6 +19,7 @@ CREATE TABLE usuarios (
     nome VARCHAR(100) NOT NULL,
     username VARCHAR(50) NOT NULL,
     bio VARCHAR(255),
+    senha_hash VARCHAR(255),
     PRIMARY KEY (id),
     UNIQUE KEY uk_usuarios_username (username)
 ) ENGINE=InnoDB

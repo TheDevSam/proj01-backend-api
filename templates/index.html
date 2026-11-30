@@ -6,7 +6,11 @@
     <title>Posts dos usuários</title>
 </head>
 <body>
-    <h1>Usuários</h1>
+    <h1>Publicações dos usuários</h1>
+    <nav aria-label="Acesso">
+        <a href="/login">Entrar</a>
+        <a href="/cadastro">Criar conta</a>
+    </nav>
     <p>Selecione um usuário para ver suas publicações.</p>
 
     <form id="form-usuarios">
@@ -46,7 +50,6 @@
         const listaPosts = document.querySelector("#posts");
 
         let selecaoAtual = 0;
-
         const paginacao = document.querySelector("#paginacao");
         const anterior = document.querySelector("#anterior");
         const proxima = document.querySelector("#proxima");

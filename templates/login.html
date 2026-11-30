@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login</title>
+</head>
+<body>
+    <h1>Login</h1>
+    <form id="form-login">
+        <label for="username">Username:</label>
+        <input id="username" name="username" required>
+
+        <label for="senha">Senha:</label>
+        <input id="senha" name="senha" type="password" required>
+
+        <button type="submit">Entrar</button>
+    </form>
+    <p id="mensagem" aria-live="polite"></p>
+    <p><a href="/cadastro">Criar uma conta</a></p>
+    <p><a href="/">Voltar às publicações</a></p>
+
+    <section id="publicar" hidden>
+        <h2>Nova publicação</h2>
+        <form id="form-post">
+            <label for="conteudo">Conteúdo:</label>
+            <textarea id="conteudo" maxlength="280" required></textarea>
+            <button type="submit">Publicar</button>
+            <button id="sair" type="button">Sair</button>
+        </form>
+        <p id="mensagem-post" aria-live="polite"></p>
+    </section>
+
+    <script>
+        const chaveToken = "tokenAcesso";
+        const chaveUsuario = "usuarioConectado";
+        let tokenAcesso = sessionStorage.getItem(chaveToken) || "";
+        const mensagem = document.querySelector("#mensagem");
+        const publicar = document.querySelector("#publicar");
+
+        if (tokenAcesso) {
+            publicar.hidden = false;
+            const username = sessionStorage.getItem(chaveUsuario);
+            mensagem.textContent = username
+                ? `Sessão mantida para @${username}.`
+                : "Sua sessão foi mantida.";
+        }
+
+        async function enviar(url, dados, token = "") {
+            const cabecalhos = { "Content-Type": "application/json" };
+            if (token) cabecalhos.Authorization = `Bearer ${token}`;
+            const resposta = await fetch(url, {
+                method: "POST",
+                headers: cabecalhos,
+                body: JSON.stringify(dados)
+            });
+            const tipo = resposta.headers.get("Content-Type") || "";
+            if (!tipo.includes("application/json")) {
+                throw new Error("O servidor retornou uma página de erro. Confira a migração do banco e o log do Flask.");
+            }
+            const resultado = await resposta.json();
+            if (token && resposta.status === 401) {
+                tokenAcesso = "";
+                sessionStorage.removeItem(chaveToken);
+                sessionStorage.removeItem(chaveUsuario);
+                publicar.hidden = true;
+            }
+            if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível concluir a operação.");
+            return resultado;
+        }
+
+        if (new URLSearchParams(window.location.search).get("conta_criada") === "1") {
+            mensagem.textContent = "Conta criada. Entre com seu username e senha.";
+        }
+
+        document.querySelector("#form-login").addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            const formulario = evento.currentTarget;
+            const dados = Object.fromEntries(new FormData(formulario));
+            try {
+                const resultado = await enviar("/api/sessoes", dados);
+                tokenAcesso = resultado.token;
+                sessionStorage.setItem(chaveToken, tokenAcesso);
+                sessionStorage.setItem(chaveUsuario, resultado.usuario.username);
+                mensagem.textContent = `Conectado como @${resultado.usuario.username}.`;
+                publicar.hidden = false;
+                formulario.elements.senha.value = "";
+            } catch (erro) {
+                mensagem.textContent = erro.message;
+            }
+        });
+
+        document.querySelector("#form-post").addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            const formulario = evento.currentTarget;
+            try {
+                await enviar("/api/posts", { conteudo: document.querySelector("#conteudo").value }, tokenAcesso);
+                document.querySelector("#mensagem-post").textContent = "Publicação criada.";
+                formulario.reset();
+            } catch (erro) {
+                document.querySelector("#mensagem-post").textContent = erro.message;
+                if (!tokenAcesso) mensagem.textContent = erro.message;
+            }
+        });
+
+        document.querySelector("#sair").addEventListener("click", () => {
+            tokenAcesso = "";
+            sessionStorage.removeItem(chaveToken);
+            sessionStorage.removeItem(chaveUsuario);
+            publicar.hidden = true;
+            mensagem.textContent = "Você saiu.";
+        });
+    </script>
+</body>
+</html>

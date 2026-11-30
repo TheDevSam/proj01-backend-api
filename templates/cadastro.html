@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Criar conta</title>
+</head>
+<body>
+    <h1>Criar conta</h1>
+    <form id="form-cadastro">
+        <label for="nome">Nome:</label>
+        <input id="nome" name="nome" maxlength="100" required>
+
+        <label for="username">Username:</label>
+        <input id="username" name="username" maxlength="50" required>
+
+        <label for="senha">Senha (mínimo 8 caracteres):</label>
+        <input id="senha" name="senha" type="password" minlength="8" maxlength="256" required>
+
+        <label for="bio">Bio (opcional):</label>
+        <input id="bio" name="bio" maxlength="255">
+
+        <button type="submit">Cadastrar</button>
+    </form>
+    <p id="mensagem" aria-live="polite"></p>
+    <p><a href="/login">Já tenho uma conta</a></p>
+    <p><a href="/">Voltar às publicações</a></p>
+
+    <script>
+        async function enviarCadastro(dados) {
+            const resposta = await fetch("/api/usuarios", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const tipo = resposta.headers.get("Content-Type") || "";
+            if (!tipo.includes("application/json")) {
+                throw new Error("O servidor retornou uma página de erro. Confira a migração do banco e o log do Flask.");
+            }
+            const resultado = await resposta.json();
+            if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível criar a conta.");
+            return resultado;
+        }
+
+        document.querySelector("#form-cadastro").addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            const formulario = evento.currentTarget;
+            const dados = Object.fromEntries(new FormData(formulario));
+            try {
+                await enviarCadastro(dados);
+                window.location.href = "/login?conta_criada=1";
+            } catch (erro) {
+                document.querySelector("#mensagem").textContent = erro.message;
+            }
+        });
+    </script>
+</body>
+</html>

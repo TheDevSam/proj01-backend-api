@@ -1,6 +1,6 @@
 # API de posts com Flask e MySQL
 
-Aplicação de consulta: lista usuários, mostra perfis e publicações, busca usuários por nome/username e pesquisa conteúdo com paginação de 10 posts.
+Aplicação web com API JSON: permite criar contas, entrar e publicar, além de listar usuários, mostrar perfis, buscar usuários e pesquisar publicações com paginação de 10 posts.
 
 ## Preparação no Windows
 
@@ -46,6 +46,11 @@ $credencialBanco = Get-Credential -Message "Acesso ao MySQL"
 $env:DB_USER = $credencialBanco.UserName
 $env:DB_PASSWORD = $credencialBanco.GetNetworkCredential().Password
 Remove-Variable credencialBanco
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:SECRET_KEY = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
 python -m flask --app app run --debug
 ```
 
@@ -59,19 +64,28 @@ Abra http://127.0.0.1:5000. Para encerrar o servidor, pressione Ctrl+C.
 - database.py: abre a conexão usando as variáveis de ambiente.
 - model/: consultas SQL parametrizadas e fechamento de cursor/conexão.
 - controllers/: parâmetros HTTP, validação e respostas JSON.
-- templates/index.html: formulário, lista, perfil e botões de paginação. JavaScript consome a API com fetch.
+- templates/: index.html apresenta usuários, perfis e buscas; cadastro.html e login.html apresentam as telas de conta e publicação. JavaScript consome a API com fetch.
 
-## Rotas GET
+## Rotas
 
 | Rota | Resultado |
 |---|---|
 | / | Interface HTML |
+| /login | Página de login e publicação |
+| /cadastro | Página de criação de conta |
 | /api/status | Estado da API |
 | /api/usuarios | Todos os usuários |
+| POST /api/usuarios | Cadastro com `nome`, `username`, `senha` e `bio` opcional |
 | /api/usuarios/busca/<termo> | Busca por nome ou username |
 | /api/usuarios/<username> | Perfil e posts; 404 se inexistente |
 | /api/posts | Todos os posts |
+| POST /api/posts | Cria post com JSON `{"conteudo":"..."}` e token Bearer |
 | /api/posts/busca/<termo>?pagina=1 | Busca no conteúdo, 10 por página |
+| POST /api/sessoes | Login com JSON `{"username":"...","senha":"..."}`; devolve token Bearer |
+
+Em um banco já existente, execute uma vez `migracao_projeto2.sql` antes de iniciar a nova versão. Sem essa coluna, cadastro e login falham no banco. Senhas são armazenadas como hash com salt e PBKDF2. Tokens expiram após uma hora. Envie o token no cabeçalho `Authorization: Bearer <token>` para criar posts. Mantenha `SECRET_KEY` privada e estável enquanto houver tokens ativos. Usuários criados pelo SQL antigo não têm senha; crie uma conta pela página para publicar.
+
+Depois do login, o navegador guarda o token em `sessionStorage`: ele continua disponível ao navegar entre as páginas na mesma aba. Ao fechar a aba, o armazenamento é encerrado; o token também expira no servidor após uma hora.
 
 As buscas usam LIKE: % e _ têm significado de curingas SQL. Datas DATETIME são devolvidas em ISO sem fuso; este projeto usa horário local. O feed é ordenado por data e ID decrescentes.
 
@@ -86,4 +100,4 @@ As buscas usam LIKE: % e _ têm significado de curingas SQL. Datas DATETIME são
 7. Abrir /api/posts/busca/aprendendo?pagina=0 e ?pagina=abc; esperar 400.
 8. Abrir /api/usuarios/naoexiste; esperar 404.
 
-Não há login ou rotas de cadastro, edição ou exclusão. Os dados iniciais vêm do SQL. O perfil é exibido na página inicial ao selecionar o usuário.
+Não há rotas de edição ou exclusão. O perfil é exibido na página inicial ao selecionar o usuário.

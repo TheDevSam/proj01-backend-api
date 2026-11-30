@@ -1,6 +1,20 @@
 from database import conectar
 
 
+def criar_post(usuario_id, conteudo):
+    conexao = conectar()
+    cursor = conexao.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO posts (usuario_id, conteudo) VALUES (%s, %s)",
+            (usuario_id, conteudo),
+        )
+        conexao.commit()
+        return cursor.lastrowid
+    finally:
+        cursor.close()
+
+
 def listar_posts():
     conexao = None
     cursor = None

@@ -2,5 +2,10 @@ $credencialBanco = Get-Credential -Message "Acesso ao MySQL"
 $env:DB_USER = $credencialBanco.UserName
 $env:DB_PASSWORD = $credencialBanco.GetNetworkCredential().Password
 Remove-Variable credencialBanco
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$env:SECRET_KEY = [Convert]::ToBase64String($bytes)
+$rng.Dispose()
 
-python -m flask --app app run --debug 
+python -m flask --app app run --debug
