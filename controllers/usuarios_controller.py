@@ -1,4 +1,4 @@
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, request, url_for
 from mysql.connector import Error as MySQLError, IntegrityError
 from model.usuario_model import listar_usuarios, buscar_perfil, buscar_usuarios, criar_usuario
 from controllers.schemas import CadastroUsuario, TermoRota, UsernameRota
@@ -35,12 +35,25 @@ def cadastrar_usuario():
     except KeyError:
         current_app.logger.exception("Credenciais do MySQL não configuradas")
         return {"erro": "Defina DB_USER e DB_PASSWORD no terminal antes de iniciar o Flask."}, 500
-    return {"mensagem": "Usuário cadastrado.", "id": usuario_id}, 201
+    return {
+        "mensagem": "Usuário cadastrado.",
+        "id": usuario_id,
+    }, 201, {"Location": url_for("usuarios.obter_perfil", username=entrada.username)}
 
 
 @usuarios_bp.route("/api/usuarios")
 def obter_usuarios():
-    return {"usuarios": listar_usuarios()}
+    termo = request.args.get("termo")
+    if termo is None:
+        return {"usuarios": listar_usuarios()}
+
+    entrada, erro_entrada = validar_entrada(
+        TermoRota, {"termo": termo}, "O termo de busca deve ter entre 1 e 100 caracteres."
+    )
+    if erro_entrada:
+        return erro_entrada
+
+    return {"usuarios": buscar_usuarios(entrada.termo)}
 
 
 @usuarios_bp.route("/api/usuarios/<string:username>")
@@ -57,14 +70,3 @@ def obter_perfil(username):
         return {"erro": "Usuário não encontrado."}, 404
 
     return perfil
-
-@usuarios_bp.route("/api/usuarios/busca/<string:termo>")
-def pesquisar_usuarios(termo):
-    entrada, erro_entrada = validar_entrada(
-        TermoRota, {"termo": termo}, "O termo de busca é inválido."
-    )
-    if erro_entrada:
-        return erro_entrada
-
-    usuarios = buscar_usuarios(entrada.termo)
-    return {"usuarios": usuarios}

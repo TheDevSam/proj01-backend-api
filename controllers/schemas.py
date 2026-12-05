@@ -37,11 +37,11 @@ class PaginaBusca(SchemaEntrada):
 
 
 class UsernameRota(SchemaEntrada):
-    username: Annotated[str, StringConstraints(strict=True)]
+    username: Annotated[str, StringConstraints(max_length=50, strict=True)]
 
 
 class TermoRota(SchemaEntrada):
-    termo: Annotated[str, StringConstraints(strict=True)]
+    termo: Annotated[TextoObrigatorio, StringConstraints(max_length=100)]
 
 
 class TokenAutorizacao(SchemaEntrada):

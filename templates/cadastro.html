@@ -26,7 +26,7 @@
     <p><a href="/login">Já tenho uma conta</a></p>
     <p><a href="/">Voltar às publicações</a></p>
 
-    <script>
+    <script nonce="{{ g.csp_nonce }}">
         async function enviarCadastro(dados) {
             const resposta = await fetch("/api/usuarios", {
                 method: "POST",

@@ -42,7 +42,7 @@
         </nav>
     </section>
 
-    <script>
+    <script nonce="{{ g.csp_nonce }}">
         const listaUsuarios = document.querySelector("#usuarios");
         const titulo = document.querySelector("#titulo");
         const bio = document.querySelector("#bio");
@@ -124,7 +124,7 @@
 
             try {
                 const dados = await consultar(
-                `/api/posts/busca/${encodeURIComponent(termo)}?pagina=${pagina}`
+                `/api/posts?${new URLSearchParams({ termo, pagina: String(pagina) })}`
                 );
 
                 if (selecao !== selecaoAtual) return;
@@ -189,7 +189,7 @@
             aviso.textContent = "Carregando usuários...";
 
             const url = termo
-            ? `/api/usuarios/busca/${encodeURIComponent(termo)}`
+            ? `/api/usuarios?${new URLSearchParams({ termo })}`
             : "/api/usuarios";
 
             try {

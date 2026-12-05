@@ -31,7 +31,7 @@
         <p id="mensagem-post" aria-live="polite"></p>
     </section>
 
-    <script>
+    <script nonce="{{ g.csp_nonce }}">
         const chaveToken = "tokenAcesso";
         const chaveUsuario = "usuarioConectado";
         let tokenAcesso = sessionStorage.getItem(chaveToken) || "";

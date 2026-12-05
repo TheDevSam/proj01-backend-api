@@ -15,6 +15,25 @@ def criar_post(usuario_id, conteudo):
         cursor.close()
 
 
+def buscar_post(post_id):
+    conexao = conectar()
+    cursor = conexao.cursor(dictionary=True)
+    try:
+        cursor.execute("""
+            SELECT posts.id, posts.conteudo, posts.criado_em,
+                   usuarios.id AS usuario_id, usuarios.nome, usuarios.username
+            FROM posts
+            INNER JOIN usuarios ON posts.usuario_id = usuarios.id
+            WHERE posts.id = %s
+        """, (post_id,))
+        post = cursor.fetchone()
+        if post is not None:
+            post["criado_em"] = post["criado_em"].isoformat()
+        return post
+    finally:
+        cursor.close()
+
+
 def listar_posts():
     conexao = None
     cursor = None

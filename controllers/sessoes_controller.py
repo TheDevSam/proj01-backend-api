@@ -4,11 +4,16 @@ from auth import criar_token
 from model.usuario_model import autenticar_usuario
 from controllers.schemas import LoginUsuario
 from controllers.validacao import validar_entrada
+from rate_limit import limiter
 
 sessoes_bp = Blueprint("sessoes", __name__)
 
 
 @sessoes_bp.route("/api/sessoes", methods=["POST"])
+@limiter.limit(
+    "5 per minute; 20 per hour",
+    error_message="Muitas tentativas de login. Aguarde antes de tentar novamente.",
+)
 def criar_sessao():
     dados = request.get_json(silent=True)
     entrada, erro_entrada = validar_entrada(

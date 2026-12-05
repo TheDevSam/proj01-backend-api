@@ -1,7 +1,7 @@
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, request, url_for
 from mysql.connector import Error as MySQLError
 from auth import requer_login
-from model.post_model import listar_posts, buscar_posts, criar_post
+from model.post_model import listar_posts, buscar_post, buscar_posts, criar_post
 from controllers.schemas import NovaPublicacao, PaginaBusca, TermoRota
 from controllers.validacao import validar_entrada
 
@@ -28,12 +28,22 @@ def publicar_post():
     except KeyError:
         current_app.logger.exception("Credenciais do MySQL não configuradas")
         return {"erro": "Defina DB_USER e DB_PASSWORD no terminal antes de iniciar o Flask."}, 500
-    return {"mensagem": "Publicação criada.", "id": post_id}, 201
+    return {
+        "mensagem": "Publicação criada.",
+        "id": post_id,
+    }, 201, {"Location": url_for("posts.obter_post", post_id=post_id)}
 
-@posts_bp.route("/api/posts/busca/<string:termo>")
-def busca_post(termo):
+
+@posts_bp.route("/api/posts", methods=["GET"])
+def obter_posts():
+    termo = request.args.get("termo")
+    if termo is None:
+        return {"posts": listar_posts()}
+
     entrada_termo, erro_termo = validar_entrada(
-        TermoRota, {"termo": termo}, "O termo de busca é inválido."
+        TermoRota,
+        {"termo": termo},
+        "O termo de busca deve ter entre 1 e 100 caracteres.",
     )
     if erro_termo:
         return erro_termo
@@ -51,25 +61,25 @@ def busca_post(termo):
         return erro_pagina
 
     pagina = entrada_pagina.pagina
-
     limite = 10
     offset = (pagina - 1) * limite
     resultados = buscar_posts(entrada_termo.termo, limite + 1, offset)
     tem_proxima = len(resultados) > limite
-    posts = resultados[:limite]
 
     return {
         "termo_pesquisado": entrada_termo.termo,
         "pagina": pagina,
         "limite": limite,
         "offset": offset,
-        "posts": posts,
+        "posts": resultados[:limite],
         "tem_anterior": pagina > 1,
-        "tem_proxima": tem_proxima
+        "tem_proxima": tem_proxima,
     }
 
 
-@posts_bp.route("/api/posts", methods=["GET"])
-def obter_posts():
-    posts = listar_posts()
-    return {"posts": posts}
+@posts_bp.route("/api/posts/<int:post_id>", methods=["GET"])
+def obter_post(post_id):
+    post = buscar_post(post_id)
+    if post is None:
+        return {"erro": "Publicação não encontrada."}, 404
+    return {"post": post}
